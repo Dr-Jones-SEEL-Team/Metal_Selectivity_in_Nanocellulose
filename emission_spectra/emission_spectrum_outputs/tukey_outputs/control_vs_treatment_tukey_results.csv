@@ -1,0 +1,5 @@
+Comparison,Treatment,Mean_Difference,Relative_Difference (%),Relative_Difference_SE (%),Adjusted_p_value,Significant,Label
+Control vs Co,Co,-839019.1666666667,-35.12468629920135,2.943378902693897,0.0002,True,***
+Control vs Li,Li,-44067.0,-1.8448202527914908,3.7635418467086907,0.9941,False,ns
+Control vs Mn,Mn,-504830.16333333333,-21.134202680858,6.177708197341921,0.0077,True,**
+Control vs Ni,Ni,-693724.9166666667,-29.042089911560936,2.6628934376649473,0.0007,True,***

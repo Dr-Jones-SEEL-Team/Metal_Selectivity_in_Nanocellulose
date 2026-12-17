@@ -1,0 +1,3 @@
+Test,Statistic,p_value
+Shapiro-Wilk test on ANOVA residuals,0.9601895954164761,0.6956922599274452
+Brown-Forsythe/Levene test,0.4493141661980419,0.7709626742289797
