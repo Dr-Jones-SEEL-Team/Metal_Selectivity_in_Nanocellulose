@@ -1,6 +1,6 @@
 #Emission Spectrum Plotting Code
-#Reads replicate fluorometer CSV files, calculates mean ± SD spectra, and exports publication-quality emission plots.</p>
-#Python packages used: numpy, pandas, scipy, statsmodels, matplotlib, Pillow, scikit-image as applicable.
+#Reads replicate fluorometer CSV files, calculates mean ± SD spectra, and exports emission plots with SD banded mean curves.
+#Python packages used: pathlib,numpy, pandas, matplotlib
 #Edit the file paths and filenames near the top of the script before running it on your computer.
 
 from pathlib import Path
@@ -8,14 +8,16 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-
 # DATA_DIR = Path("/path/to/your/data")
 DATA_DIR = Path("/Users/aj343/Documents/GitHub/Metal_Selectivity_in_Nanocellulose/emission_spectra")
 OUTPUT_DIR = DATA_DIR / "emission_spectrum_outputs"
+# Create the output folder before writing the generated files.
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+# Use the same condition order for summaries, plot colors, and legend entries.
 GROUP_ORDER = ["Control", "Li", "Mn", "Ni", "Co"]
 
+# List the replicate scans belonging to each experimental condition.
 FILES = {
     "Control": ["control_rep1.csv", "control_rep2.csv", "control_rep3.csv"],
     "Li": ["li_rep1.csv", "li_rep2.csv", "li_rep3.csv"],
@@ -25,11 +27,14 @@ FILES = {
 }
 
 def read_edinburgh_csv(path: Path) -> pd.DataFrame:
+    # Read columns as text so headers or instrument metadata can be filtered safely.
     raw = pd.read_csv(path, header=None, dtype=str, encoding_errors="replace")
     wavelength = pd.to_numeric(raw.iloc[:, 0], errors="coerce")
     intensity = pd.to_numeric(raw.iloc[:, 1], errors="coerce")
+    # Keep only rows where both wavelength and intensity are numeric.
     keep = wavelength.notna() & intensity.notna()
 
+    # Sort scans by wavelength and remove repeated wavelength readings.
     return (
         pd.DataFrame({
             "Wavelength_nm": wavelength[keep].astype(float),
@@ -42,6 +47,7 @@ def read_edinburgh_csv(path: Path) -> pd.DataFrame:
 
 records = []
 
+# Load every replicate and tag its rows with condition and replicate identifiers.
 for condition in GROUP_ORDER:
     for replicate, filename in enumerate(FILES[condition], start=1):
         scan = read_edinburgh_csv(DATA_DIR / filename)
@@ -51,6 +57,7 @@ for condition in GROUP_ORDER:
 
 all_data = pd.concat(records, ignore_index=True)
 
+# Summarize replicate intensity at each wavelength within each condition.
 summary = (
     all_data.groupby(["Condition", "Wavelength_nm"], as_index=False)
     .agg(
@@ -61,19 +68,23 @@ summary = (
     )
 )
 
-# Condition, Replicate, Peak_Intensity_au
+# Find and save one maximum intensity for each condition-replicate pair.
 peak_summary = (
     all_data.groupby(["Condition", "Replicate"], as_index=False)
     .agg(Peak_Intensity_au=("Intensity_au", "max"))
 )
 peak_summary.to_csv(OUTPUT_DIR / "peak_fluorescence_replicates.csv", index=False)
 
-fig, ax = plt.subplots(figsize=(7.2, 5.4))
+plt.rcParams['font.size'] = 18 #Used to scale for the paper 10 pt font at 55% reduction
+fig, ax = plt.subplots(figsize=(6.3, 5.4))
 
+# Assign consistent colors and marker shapes to conditions.
 colors = ['#006BA4', '#FF800E', '#ABABAB', '#595959',
                  '#5F9ED1', '#C85200', '#898989', '#A2C8EC', '#FFBC79', '#CFCFCF']
 markers = ['o', 's', '^', 'D', '*']
 
+
+# Plot each condition's mean spectrum with a band showing mean ± SD.
 for i, condition in enumerate(GROUP_ORDER):
     d = summary[summary["Condition"] == condition].sort_values("Wavelength_nm")
     x = d["Wavelength_nm"].to_numpy()
@@ -90,16 +101,13 @@ for i, condition in enumerate(GROUP_ORDER):
         linewidth=0,
     )
 
-ax.set_xlabel("Emission Wavelength (nm)", fontweight="bold")
-ax.set_ylabel("Fluorescence Intensity (a.u.)", fontweight="bold")
-ax.legend(frameon=False, prop={"weight": "bold"})
+ax.set_xlabel("Emission Wavelength (nm)")
+ax.set_ylabel("Fluorescence Intensity (a.u.)")
+ax.legend(frameon=False)
 
-for tick in ax.get_xticklabels() + ax.get_yticklabels():
-    tick.set_fontweight("bold")
-
-ax.yaxis.get_offset_text().set_fontweight("bold")
 fig.tight_layout()
 
+# Export the plot in raster and vector formats for reuse in documents.
 for extension in ("png", "pdf", "svg"):
     fig.savefig(
         OUTPUT_DIR / f"metal_dependent_fluorescence.{extension}",
@@ -107,5 +115,6 @@ for extension in ("png", "pdf", "svg"):
         bbox_inches="tight",
     )
 
+# Save the wavelength-level statistics used to produce the plot.
 summary.to_csv(OUTPUT_DIR / "emission_spectrum_summary.csv", index=False)
 plt.close(fig)
